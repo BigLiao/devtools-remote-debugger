@@ -5,6 +5,7 @@ import { ElTable, ElTableColumn, ElButton, ElSwitch, ElAlert } from 'element-plu
 import 'element-plus/dist/index.css';
 import Index from './components/index.vue';
 import Usage from './components/usage.vue';
+import Proxy from './components/proxy.vue';
 import App from './App.vue';
 import messages from './messages';
 
@@ -17,6 +18,11 @@ const routes = [{
   name: 'usage',
   path: '/usage',
   component: Usage
+},
+{
+  name: 'proxy',
+  path: '/proxy',
+  component: Proxy
 }, {
   path: '/:pathMatch(.*)*',
   component: Index

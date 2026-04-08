@@ -58,6 +58,7 @@ module.exports = [
       client: {
         overlay: false,
       },
+      allowedHosts: 'all',
       host: 'localhost',
       port: 8899,
       open: './index.html'

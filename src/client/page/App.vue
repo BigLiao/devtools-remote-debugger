@@ -20,11 +20,17 @@
         Devtools Remote Debugger
       </div>
       <div class="operation">
+        <div class="right" @click="$router.push('/index')">
+          {{ $t("debugPage") }}
+        </div>
         <div class="debug-demo" @click="openDemo">
           {{ $t("demo") }}
         </div>
         <div class="right" @click="$router.push('/usage')">
           {{ $t("usage") }}
+        </div>
+        <div class="right" @click="$router.push('/proxy')">
+          {{ $t("proxy") }}
         </div>
         <el-switch
           v-model="locale"

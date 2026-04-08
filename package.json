@@ -68,6 +68,7 @@
     "koa-send": "^5.0.1",
     "lodash.throttle": "^4.1.1",
     "mime": "^4.0.1",
+    "node-forge": "^1.4.0",
     "reconnecting-websocket": "^4.4.0",
     "specificity": "^0.4.1",
     "string-random": "^0.1.3",

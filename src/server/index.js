@@ -7,6 +7,9 @@ const send = require('koa-send');
 const notFound = require('./middleware/404');
 const SocketServer = require('./socketServer');
 const imageToBase64 = require('image-to-base64');
+const { initCA, getCACertPem } = require('./certManager');
+const { createProxyServer, getAccessLogs } = require('./proxyServer');
+const injectRules = require('./injectRules');
 
 require('dotenv').config({
   path: path.resolve(process.cwd(), process.env.NODE_ENV === 'development' ? '.env.dev' : '.env'),
@@ -28,7 +31,7 @@ const compress = koaCompress({
   br: false,
 });
 
-async function start({ port, host } = {}) {
+async function start({ port, host, proxyPort } = {}) {
   const app = new Koa();
   const wss = new SocketServer();
   const router = getRouter(wss.clients);
@@ -42,6 +45,11 @@ async function start({ port, host } = {}) {
   wss.initSocketServer(server);
 
   console.log(`serve start at:  http://localhost:${port}\n\n`);
+
+  // Initialize CA and start proxy server
+  initCA();
+  const debugHost = process.env.DEBUG_HOST;
+  createProxyServer({ port: proxyPort, debugHost });
 }
 
 function getRouter(clients) {
@@ -89,7 +97,82 @@ function getRouter(clients) {
     await send(ctx, getFilePath(ctx.path));
   });
 
+  // --- Proxy management API ---
+
+  // Get inject rule domains
+  router.get('/proxy/rules', async (ctx) => {
+    ctx.body = { domains: injectRules.getDomains() };
+  });
+
+  // Add inject rule domain
+  router.post('/proxy/rules', async (ctx) => {
+    // Parse body manually (no body parser middleware)
+    const body = await parseJSONBody(ctx.req);
+    const { domain } = body || {};
+    if (!domain) {
+      ctx.status = 400;
+      ctx.body = { error: 'domain is required' };
+      return;
+    }
+    injectRules.addDomain(domain);
+    ctx.body = { domains: injectRules.getDomains() };
+  });
+
+  // Delete inject rule domain
+  router.del('/proxy/rules', async (ctx) => {
+    const body = await parseJSONBody(ctx.req);
+    const { domain } = body || {};
+    if (!domain) {
+      ctx.status = 400;
+      ctx.body = { error: 'domain is required' };
+      return;
+    }
+    injectRules.removeDomain(domain);
+    ctx.body = { domains: injectRules.getDomains() };
+  });
+
+  // Download CA certificate
+  router.get('/proxy/ca-cert', async (ctx) => {
+    const pem = getCACertPem();
+    if (!pem) {
+      ctx.status = 500;
+      ctx.body = { error: 'CA certificate not initialized' };
+      return;
+    }
+    ctx.set('Content-Type', 'application/x-x509-ca-cert');
+    ctx.set('Content-Disposition', 'attachment; filename="devtools-remote-debugger-ca.crt"');
+    ctx.body = pem;
+  });
+
+  // Get proxy status
+  router.get('/proxy/status', async (ctx) => {
+    ctx.body = {
+      proxyPort: process.env.PROXY_PORT || 8888,
+      running: true,
+    };
+  });
+
+  // Get proxy access logs (HTML requests only)
+  router.get('/proxy/logs', async (ctx) => {
+    ctx.body = { logs: getAccessLogs() };
+  });
+
   return router.routes();
+}
+
+function parseJSONBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString()));
+      } catch {
+        resolve(null);
+      }
+    });
+    req.on('error', () => resolve(null));
+  });
 }
 
 function getFilePath(path) {
@@ -98,4 +181,5 @@ function getFilePath(path) {
 
 start({
   port: process.env.DEBUG_PORT,
+  proxyPort: process.env.PROXY_PORT || 8888,
 });
